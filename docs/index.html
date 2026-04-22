@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KDP Price Calculator</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Amazon KDP paperback printing cost and royalty calculator. Recommends optimal list prices per marketplace.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='14' font-size='14'%3E%F0%9F%93%98%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --ink:      #1f2937;
+    --muted:    #6b7280;
+    --accent:   #2563eb;
+    --accent-2: #4338ca;
+    --good:     #16a34a;
+    --warn:     #ea580c;
+    --bad:      #dc2626;
+    --bg:       #f9fafb;
+    --card:     #ffffff;
+    --border:   #e5e7eb;
+    --radius:   12px;
+    --mono:     ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+    --sans:     -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: var(--sans);
+    color: var(--ink);
+    background: linear-gradient(180deg, #eef2ff 0%, var(--bg) 280px);
+    min-height: 100vh;
+    line-height: 1.5;
+  }
+  main { max-width: 960px; margin: 0 auto; padding: 32px 20px 80px; }
+  header { margin-bottom: 28px; }
+  h1 {
+    font-size: clamp(1.6rem, 2.5vw + 1rem, 2.4rem);
+    margin: 0 0 4px; letter-spacing: -0.02em;
+  }
+  h1 .accent {
+    display: inline-block; background: var(--accent); color: white;
+    padding: 0 10px; border-radius: 8px; font-weight: 800;
+  }
+  header p { margin: 0; color: var(--muted); max-width: 60ch; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px 22px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.03), 0 8px 20px rgba(0,0,0,0.04);
+    margin-bottom: 22px;
+  }
+  form.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 14px 18px;
+  }
+  label { display: flex; flex-direction: column; font-size: 0.86rem; color: var(--muted); }
+  label span.req::after { content: " *"; color: var(--bad); }
+  input, select {
+    margin-top: 4px;
+    padding: 9px 10px;
+    font: inherit; color: var(--ink);
+    background: #fff; border: 1px solid var(--border); border-radius: 8px;
+    transition: border-color .12s, box-shadow .12s;
+  }
+  input:focus, select:focus {
+    outline: none; border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(37,99,235,0.18);
+  }
+  input[type=number] { font-variant-numeric: tabular-nums; }
+
+  .checks { grid-column: 1 / -1; display: flex; gap: 20px; flex-wrap: wrap; align-items: center; }
+  .checks label { flex-direction: row; gap: 8px; align-items: center; color: var(--ink); font-size: 0.95rem; }
+  .checks input[type=checkbox] { margin: 0; accent-color: var(--accent); width: 16px; height: 16px; }
+
+  button.primary {
+    grid-column: 1 / -1;
+    padding: 11px 20px;
+    font: 600 0.98rem var(--sans);
+    color: white; background: var(--accent);
+    border: none; border-radius: 8px; cursor: pointer;
+    transition: background .12s, transform .04s;
+  }
+  button.primary:hover { background: var(--accent-2); }
+  button.primary:active { transform: translateY(1px); }
+
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  thead th {
+    text-align: left; font-size: 0.78rem; text-transform: uppercase;
+    letter-spacing: 0.04em; color: var(--muted); padding: 8px 10px;
+    border-bottom: 2px solid var(--border);
+  }
+  tbody td { padding: 10px; border-bottom: 1px solid var(--border); }
+  tbody tr:last-child td { border-bottom: none; }
+  td.market { font-weight: 700; }
+  td.num { text-align: right; font-family: var(--mono); font-size: 0.92rem; }
+  td.royalty { font-weight: 700; }
+  td.royalty.good { color: var(--good); }
+  td.royalty.bad  { color: var(--bad); }
+  td.margin .bar {
+    display: inline-block; height: 8px; border-radius: 4px;
+    background: var(--accent); vertical-align: middle; margin-right: 6px;
+  }
+  td.margin.loss .bar { background: var(--bad); }
+
+  .summary { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 16px; }
+  .chip {
+    background: #eef2ff; color: var(--accent-2);
+    border-radius: 999px; padding: 4px 12px; font-size: 0.84rem; font-weight: 600;
+  }
+  .chip.warn { background: #fef3c7; color: #92400e; }
+  .chip.err  { background: #fee2e2; color: #991b1b; }
+
+  .error { color: var(--bad); background: #fef2f2; border: 1px solid #fecaca;
+           border-radius: 8px; padding: 10px 14px; }
+
+  .disclaimer {
+    font-size: 0.82rem; color: var(--muted);
+    border-left: 3px solid var(--accent); padding: 8px 0 8px 12px;
+    margin-top: 10px;
+  }
+  footer {
+    margin-top: 40px; font-size: 0.82rem; color: var(--muted); text-align: center;
+  }
+  footer a { color: var(--accent); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+
+  @media (max-width: 540px) {
+    main { padding: 20px 14px 60px; }
+    .card { padding: 18px; }
+    thead th:nth-child(4), tbody td:nth-child(4) { display: none; }  /* VAT */
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1><span class="accent">KDP</span> Price Calculator</h1>
+    <p>Recommend an optimal Amazon KDP paperback list price across every marketplace,
+       based on page count, trim size, ink type and your target margin.
+       All math runs locally in your browser.</p>
+  </header>
+
+  <section class="card">
+    <form id="f" class="grid" autocomplete="off">
+      <label>
+        <span class="req">Pages</span>
+        <input type="number" id="pages" min="24" max="828" step="2" value="190" required>
+      </label>
+      <label>
+        <span>Trim size</span>
+        <select id="trim">
+          <option value="5x8">5 × 8 in</option>
+          <option value="5.25x8">5.25 × 8 in</option>
+          <option value="5.5x8.5">5.5 × 8.5 in</option>
+          <option value="6x9" selected>6 × 9 in</option>
+          <option value="6.14x9.21">6.14 × 9.21 in</option>
+          <option value="7x10">7 × 10 in (large)</option>
+          <option value="8x10">8 × 10 in (large)</option>
+          <option value="8.5x8.5">8.5 × 8.5 in (large)</option>
+          <option value="8.5x11">8.5 × 11 in (large)</option>
+        </select>
+      </label>
+      <label>
+        <span>Ink</span>
+        <select id="ink">
+          <option value="black" selected>Black (B&amp;W)</option>
+          <option value="standard_color">Standard color</option>
+          <option value="premium_color">Premium color</option>
+        </select>
+      </label>
+      <label>
+        <span>Target margin</span>
+        <select id="margin">
+          <option value="0.20">20 % — aggressive pricing</option>
+          <option value="0.30">30 % — competitive</option>
+          <option value="0.35" selected>35 % — balanced</option>
+          <option value="0.45">45 % — premium</option>
+          <option value="0.55">55 % — niche / premium</option>
+        </select>
+      </label>
+      <label>
+        <span>Competitor price (optional)</span>
+        <input type="number" id="competitor" min="0" step="0.01" placeholder="e.g. 9.99">
+      </label>
+      <div class="checks">
+        <label><input type="checkbox" id="expanded"> Expanded Distribution (40 % royalty)</label>
+      </div>
+      <button class="primary" type="submit">Recalculate</button>
+    </form>
+  </section>
+
+  <section class="card" id="results-card" hidden>
+    <div class="summary" id="summary"></div>
+    <div id="error" class="error" hidden></div>
+    <div id="results"></div>
+    <p class="disclaimer">
+      KDP updates its printing-cost chart periodically; rates here reflect the
+      published table as of April 2026.
+      Always verify against
+      <a href="https://kdp.amazon.com/royalty-calculator" target="_blank" rel="noopener">KDP's official calculator</a>
+      before publishing. VAT on EU / UK / AU marketplaces is approximated.
+    </p>
+  </section>
+
+  <footer>
+    Source on <a href="https://github.com/JirakJ/kdp-price-calc" target="_blank" rel="noopener">GitHub</a>
+    · Pure-JS port of the
+    <a href="https://github.com/JirakJ/kdp-price-calc#library" target="_blank" rel="noopener">Python library</a>
+    · MIT licensed
+  </footer>
+</main>
+
+<script type="module">
+import {
+  MARKETPLACES, trimClass,
+  recommendPrice, royaltyPerUnit, minimumListPrice,
+} from "./calc.js";
+
+const $ = (id) => document.getElementById(id);
+const form = $("f");
+
+function fmt(sym, value) {
+  const decimals = sym === "¥" ? 0 : 2;
+  const n = value.toLocaleString("en-US", {
+    minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+  return `${sym}${n}`;
+}
+
+function render(rows, inputs) {
+  const card = $("results-card");
+  card.hidden = false;
+  $("error").hidden = true;
+
+  // Summary chips.
+  const summary = $("summary");
+  summary.innerHTML = "";
+  const addChip = (text, cls = "") => {
+    const el = document.createElement("span");
+    el.className = "chip" + (cls ? " " + cls : "");
+    el.textContent = text;
+    summary.appendChild(el);
+  };
+  addChip(`${inputs.pages} pp`);
+  addChip(inputs.trim);
+  addChip(inputs.ink.replace("_", " "));
+  addChip(inputs.expanded ? "Expanded 40 %" : "Standard 60 %");
+  addChip(`target ${Math.round(inputs.targetMargin * 100)} %`);
+  if (inputs.competitor != null) addChip(`competitor ${fmt("$", inputs.competitor)}`);
+
+  // Table.
+  const rowsHtml = rows.map(r => {
+    const cls = r.royaltyPerUnit >= 0 ? "good" : "bad";
+    const marginPct = (r.marginPct * 100).toFixed(1);
+    const barWidth  = Math.max(0, Math.min(60, r.marginPct * 120));  // 0..60px
+    const marginCls = r.royaltyPerUnit < 0 ? "loss" : "";
+    return `
+      <tr>
+        <td class="market">${r.marketplace}</td>
+        <td class="num">${fmt(r.symbol, r.listPrice)}</td>
+        <td class="num">${fmt(r.symbol, r.printingCost)}</td>
+        <td class="num">${r.vatAmount ? fmt(r.symbol, r.vatAmount) : "—"}</td>
+        <td class="num royalty ${cls}">${fmt(r.symbol, r.royaltyPerUnit)}</td>
+        <td class="num margin ${marginCls}">
+          <span class="bar" style="width:${barWidth}px"></span>${marginPct} %
+        </td>
+      </tr>`;
+  }).join("");
+
+  $("results").innerHTML = `
+    <table>
+      <thead><tr>
+        <th>Market</th><th style="text-align:right">List</th>
+        <th style="text-align:right">Print</th><th style="text-align:right">VAT</th>
+        <th style="text-align:right">Royalty</th><th style="text-align:right">Margin</th>
+      </tr></thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>`;
+}
+
+function renderError(message) {
+  const card = $("results-card");
+  card.hidden = false;
+  $("results").innerHTML = "";
+  $("summary").innerHTML = "";
+  const err = $("error");
+  err.hidden = false;
+  err.textContent = message;
+}
+
+function compute() {
+  const pages        = parseInt($("pages").value, 10);
+  const trim         = $("trim").value;
+  const ink          = $("ink").value;
+  const targetMargin = parseFloat($("margin").value);
+  const expanded     = $("expanded").checked;
+  const competitor   = $("competitor").value ? parseFloat($("competitor").value) : null;
+
+  if (!Number.isFinite(pages) || pages < 24 || pages > 828) {
+    renderError("Page count must be between 24 and 828.");
+    return;
+  }
+  const trimCls = trimClass(trim);
+
+  try {
+    const rows = Object.keys(MARKETPLACES).map(mp =>
+      recommendPrice(mp, ink, trimCls, pages, targetMargin, competitor, expanded));
+    render(rows, { pages, trim, ink, targetMargin, competitor, expanded });
+    // Persist inputs so a refresh keeps the user's context.
+    const state = { pages, trim, ink, margin: targetMargin, expanded, competitor };
+    try { localStorage.setItem("kdp-calc", JSON.stringify(state)); } catch (_) {}
+  } catch (e) {
+    renderError(e.message ?? String(e));
+  }
+}
+
+// Restore last session.
+try {
+  const saved = JSON.parse(localStorage.getItem("kdp-calc") ?? "null");
+  if (saved) {
+    $("pages").value = saved.pages ?? 190;
+    if (saved.trim) $("trim").value = saved.trim;
+    if (saved.ink)  $("ink").value  = saved.ink;
+    if (saved.margin != null) $("margin").value = String(saved.margin);
+    $("expanded").checked = !!saved.expanded;
+    $("competitor").value = saved.competitor ?? "";
+  }
+} catch (_) {}
+
+form.addEventListener("submit", (e) => { e.preventDefault(); compute(); });
+compute();
+</script>
+</body>
+</html>

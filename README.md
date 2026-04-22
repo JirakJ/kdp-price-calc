@@ -5,6 +5,8 @@ Python library plus CLI that mirrors the math behind [KDP's Printing Cost & Roya
 Calculator](https://kdp.amazon.com/royalty-calculator) and recommends an
 optimal list price per marketplace.
 
+**🌐 Live browser calculator:** <https://jirakj.github.io/kdp-price-calc/>
+
 Built as a sibling tool to
 [`sudoku-book-generator`](../sudoku-book-generator) so interior PDFs and
 their list prices can be reasoned about together in one pipeline.
@@ -23,6 +25,8 @@ their list prices can be reasoned about together in one pipeline.
   known competitor, whichever is higher; rounded up to the marketplace's
   price increment and capped at the KDP $250 ceiling.
 * **No runtime dependencies.** Pure stdlib. `pytest` is the only dev dep.
+* **Runs in your browser** too — `docs/` is a vanilla-JS port of the same math,
+  deployed to GitHub Pages via `actions/deploy-pages`.
 
 ## Install
 
